@@ -82,10 +82,18 @@ def list_page(p):
     return out
 
 
-def product(slug):
+PARENT = {}   # size page slug -> colour page slug (filled as we go, saved in state)
+
+
+def product(slug, depth=0):
+    slug = PARENT.get(slug, slug)
     d = fetch("/ar-sa/women/" + slug + "/p/")
     r = d["props"]["pageProps"]["response"]
     r = r[0] if isinstance(r, list) else r
+    parent = re.sub(r"^/|/p/?$", "", str(r.get("parentSlug") or "")).split("/")[-1]
+    if not r.get("multi_configurable_option") and parent and parent != slug and depth == 0:
+        PARENT[slug] = parent
+        return product(parent, 1)
     name = r.get("name") or slug
     items = {}
     for o in r.get("multi_configurable_option") or []:
@@ -127,7 +135,7 @@ def scrape(slugs=None):
 
 def scrape_products(slugs):
     live, failed = {}, 0
-    with ThreadPoolExecutor(6) as ex:
+    with ThreadPoolExecutor(2) as ex:
         for res in ex.map(lambda s: _safe(product, s), slugs):
             if isinstance(res, dict):
                 live.update(res)
@@ -268,6 +276,32 @@ def main():
     # Be gentle with the site: reuse the product list for an hour, and pause after a refusal.
     if time.time() < state.get("pause_until", 0):
         print("paused after a refusal until", time.strftime("%H:%M", time.gmtime(state["pause_until"])), "UTC")
+        return
+    wl = os.path.join(HERE, "watch_slugs.txt")
+    if os.path.exists(wl):   # light mode: only the colours listed in watch_slugs.txt
+        fixed = [l.strip() for l in open(wl, encoding="utf-8") if l.strip() and not l.startswith("#")]
+        if state.get("mode") != "watchlist":   # start fresh so old data can't cause false alerts
+            state.update({"mode": "watchlist", "items": {}, "blocked": 0})
+        PARENT.update(state.get("parents", {}))
+        if time.time() - state.get("last_check", 0) < 240:
+            print("checked less than 4 minutes ago, skipping")
+            return
+        try:
+            live = scrape_products(fixed)
+        except RuntimeError as e:
+            print("blocked/failed:", e)
+            state["blocked"] = state.get("blocked", 0) + 1
+            state["pause_until"] = int(time.time()) + 60 * min(60, 15 * state["blocked"])
+            if state["blocked"] == 2:
+                send(chat, "⚠️ بوتيكات يرفض الفحص حالياً. بأخفف المحاولات وأرجع أجرّب لحالي.")
+            save(state, before)
+            return
+        if state.get("blocked", 0) >= 2:
+            send(chat, "✅ رجع الفحص يشتغل عادي.")
+        state["blocked"] = 0
+        state["parents"], state["last_check"] = dict(PARENT), int(time.time())
+        check_once(state, live, chat, True)
+        save(state, before)
         return
     fresh = time.time() - state.get("slugs_at", 0) < 6 * 3600 and state.get("watch") == [WATCH, os.environ.get("FOCUS_BELOW") or ""]
     slugs = state.get("slugs") if fresh else None

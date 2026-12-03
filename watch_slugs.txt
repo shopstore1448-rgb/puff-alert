@@ -1,0 +1,18 @@
+# Colours the GitHub check watches (one product page per line). Edit to change.
+puff-sippii-chocolate-brown-350-ml-chrome-i-00000194241-1
+puff-sippii-rose-gold-350-ml-chrome-i-00000194243-1
+puff-sippii-pink-350-ml-chrome-i-00000194240-1
+puff-sippii-african-violet-350-ml-matte-i-00000171480-1
+puff-sippii-butter-350-ml-matte-i-00000171454-1
+puff-sippii-purple-350-ml-matte-i-00000171482-1
+puff-sippii-burgandy-350-ml-matte-i-00000171486-1
+puff-sippii-burgandy-350-ml-rubber-i-00000171488-1
+puff-sippii-baby-blue-350-ml-matte-i-00000171468-1
+puff-sippii-baby-pink-350-ml-matte-i-00000171470-1
+puff-sippii-baby-pink-350-ml-shine-i-00000171472-1
+puff-sippii-eggplant-350-ml-matte-i-00000171484-1
+puff-sippii-chocolate-brown-350-ml-matte-i-00000171442-1
+puff-sippii-tiffany-350-ml-matte-i-00000171462-1
+puff-sippii-dessert-sage-350-ml-matte-i-00000171446-1
+puff-sippii-mykanos-blue-350-ml-matte-i-00000171464-1
+puff-sippii-mykanos-blue-350-ml-rubber-i-00000171466-1
