@@ -1,5 +1,5 @@
 {
-"blocked": 0,
+"blocked": 1,
 "items": {
 "https://www.boutiqaat.com/ar-sa/women/puff-sippii-african-violet-350-ml-matte-i-00000171480-1/p/": 0,
 "https://www.boutiqaat.com/ar-sa/women/puff-sippii-african-violet-450-ml-matte-i-00000171481-1/p/": 0,
@@ -50,7 +50,7 @@
 "https://www.boutiqaat.com/ar-sa/women/puff-sippii-tiffany-450-ml-matte-i-00000171463-1/p/": 0,
 "https://www.boutiqaat.com/ar-sa/women/puff-sippii-tiffany-550ml-matte-i-00000186396-1/p/": 0
 },
-"last_check": 1796300022,
+"last_check": 1796306870,
 "mode": "watchlist",
 "parents": {
 "puff-sippii-african-violet-350-ml-matte-i-00000171480-1": "matte-african-violet-sippii-bottle-1",
@@ -71,5 +71,5 @@
 "puff-sippii-rose-gold-350-ml-chrome-i-00000194243-1": "chrome-rose-gold-sippii-bottle-1",
 "puff-sippii-tiffany-350-ml-matte-i-00000171462-1": "matte-tiffany-sippii-bottle-1"
 },
-"pause_until": 1795637836
+"pause_until": 1796308171
 }
