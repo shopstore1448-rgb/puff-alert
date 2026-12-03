@@ -283,26 +283,37 @@ def main():
         if state.get("mode") != "watchlist":   # start fresh so old data can't cause false alerts
             state.update({"mode": "watchlist", "items": {}, "blocked": 0})
         PARENT.update(state.get("parents", {}))
-        if time.time() - state.get("last_check", 0) < 240:
-            print("checked less than 4 minutes ago, skipping")
-            return
-        try:
-            live = scrape_products(fixed)
-        except RuntimeError as e:
-            print("blocked/failed:", e)
-            state["blocked"] = state.get("blocked", 0) + 1
-            state["pause_until"] = int(time.time()) + 60 * min(60, 15 * state["blocked"])
-            if state["blocked"] == 2:
-                send(chat, "⚠️ بوتيكات يرفض الفحص حالياً. بأخفف المحاولات وأرجع أجرّب لحالي.")
+        # One run keeps checking every EVERY_SECONDS for up to LOOP_SECONDS, because GitHub's
+        # own 5-minute schedule often doesn't fire. The next run takes over when this one ends.
+        while True:
+            t0 = time.time()
+            wait = 240 - (t0 - state.get("last_check", 0))
+            if wait > 0:   # another run checked moments ago
+                if time.time() - start + wait > loop:
+                    print("checked less than 4 minutes ago, skipping")
+                    return
+                time.sleep(wait)
+                t0 = time.time()
+            try:
+                live = scrape_products(fixed)
+            except RuntimeError as e:
+                print("blocked/failed:", e)
+                state["blocked"] = state.get("blocked", 0) + 1
+                state["pause_until"] = int(time.time()) + 60 * min(60, 15 * state["blocked"])
+                if state["blocked"] == 2:
+                    send(chat, "⚠️ بوتيكات يرفض الفحص حالياً. بأخفف المحاولات وأرجع أجرّب لحالي.")
+                save(state, before)
+                return
+            if state.get("blocked", 0) >= 2:
+                send(chat, "✅ رجع الفحص يشتغل عادي.")
+            state["blocked"] = 0
+            state["parents"], state["last_check"] = dict(PARENT), int(time.time())
+            check_once(state, live, chat, True)
             save(state, before)
-            return
-        if state.get("blocked", 0) >= 2:
-            send(chat, "✅ رجع الفحص يشتغل عادي.")
-        state["blocked"] = 0
-        state["parents"], state["last_check"] = dict(PARENT), int(time.time())
-        check_once(state, live, chat, True)
-        save(state, before)
-        return
+            before = json.dumps(state, sort_keys=True, ensure_ascii=False)
+            if time.time() - start + every > loop:
+                return
+            time.sleep(max(0, every - (time.time() - t0)))
     fresh = time.time() - state.get("slugs_at", 0) < 6 * 3600 and state.get("watch") == [WATCH, os.environ.get("FOCUS_BELOW") or ""]
     slugs = state.get("slugs") if fresh else None
     while True:
