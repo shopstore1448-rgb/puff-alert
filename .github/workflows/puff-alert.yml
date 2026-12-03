@@ -2,7 +2,7 @@ name: PUFF restock alert
 
 on:
   schedule:
-    - cron: "*/5 * * * *"   # every 5 minutes (GitHub's minimum; runs are often late)
+    - cron: "*/5 * * * *"   # every 5 minutes (GitHub may run late or skip some)
   workflow_dispatch:
     inputs:
       test:
