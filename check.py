@@ -5,6 +5,7 @@ Standalone copy of the scraping logic; it does not touch any other program."""
 import json, os, re, sys, gzip, time
 import urllib.request, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
+sys.stdout.reconfigure(line_buffering=True)   # show each check in the live GitHub log
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "state.json")
@@ -309,6 +310,7 @@ def main():
             state["blocked"] = 0
             state["parents"], state["last_check"] = dict(PARENT), int(time.time())
             check_once(state, live, chat, True)
+            print("check OK at", time.strftime("%H:%M", time.gmtime(time.time() + 3 * 3600)), "Riyadh")
             save(state, before)
             before = json.dumps(state, sort_keys=True, ensure_ascii=False)
             if time.time() - start + every > loop:
