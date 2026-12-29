@@ -252,6 +252,44 @@ def wanted(it):
     return not WATCH or any(w in it["name"] for w in WATCH)
 
 
+def diag_one():
+    """Print what one watched product page returns (status, title, data keys), for troubleshooting."""
+    wl = os.path.join(HERE, "watch_slugs.txt")
+    slug = [l.strip() for l in open(wl, encoding="utf-8") if l.strip() and not l.startswith("#")][0]
+    url = BASE + "/ar-sa/women/" + slug + "/p/"
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ar,en;q=0.8",
+                                               "Accept-Encoding": "gzip"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw, status, final = r.read(), r.status, r.geturl()
+            if r.headers.get("Content-Encoding", "").lower() == "gzip":
+                raw = gzip.decompress(raw)
+    except Exception as e:
+        print("DIAG request failed:", e)
+        raise
+    html = raw.decode("utf-8", "replace")
+    t = re.search(r"<title[^>]*>(.*?)</title>", html, re.S)
+    print("DIAG status", status, "bytes", len(raw), "final", final)
+    print("DIAG title", (t.group(1).strip()[:100] if t else None))
+    m = NEXT_RE.search(html)
+    if not m:
+        print("DIAG no __NEXT_DATA__; start of page:", re.sub(r"\s+", " ", html[:600]))
+        return
+    nd = json.loads(m.group(1))
+    pp = (nd.get("props") or {}).get("pageProps") or {}
+    print("DIAG page", nd.get("page"), "buildId", nd.get("buildId"))
+    print("DIAG pageProps keys", list(pp)[:30])
+    for k, v in pp.items():
+        if isinstance(v, dict):
+            print("DIAG  ", k, "->", list(v)[:25])
+        elif isinstance(v, list) and v and isinstance(v[0], dict):
+            print("DIAG  ", k, "-> list of", list(v[0])[:25])
+        else:
+            print("DIAG  ", k, "=", str(v)[:120])
+    hits = [m.start() for m in re.finditer("multi_configurable_option|available_qty", m.group(1))]
+    print("DIAG option fields found in page data:", len(hits))
+
+
 def main():
     state = {}
     if os.path.exists(STATE):
@@ -262,6 +300,7 @@ def main():
         print("No chat id yet: open your bot in Telegram, press Start, then run again.")
 
     if "--test" in sys.argv:
+        diag_one()
         live = product(next(iter(list_page(1))))
         print("boutiqaat OK:", json.dumps(next(iter(live.values())), ensure_ascii=False))
         send(chat, "✅ تجربة ناجحة: السيرفر قدر يقرأ متجر بوتيكات، والبوت شغّال.")
