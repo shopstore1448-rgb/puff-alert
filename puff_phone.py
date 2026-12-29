@@ -42,6 +42,11 @@ class NoNet(Exception):
     pass
 
 
+class OddPage(Exception):
+    """The site answered, but the page didn't have the usual product data (site glitch or new layout)."""
+    pass
+
+
 import socket
 _real_gai = socket.getaddrinfo
 _TG_HOST = "api.telegram.org"
@@ -159,6 +164,7 @@ def product(slug, depth=0):
                 raw = r.read()
                 if r.headers.get("Content-Encoding", "").lower() == "gzip":
                     raw = gzip.decompress(raw)
+                final_url, status = r.geturl(), r.status
             break
         except urllib.error.HTTPError as e:
             if e.code in (403, 429):
@@ -168,10 +174,19 @@ def product(slug, depth=0):
             time.sleep(10)
         except (urllib.error.URLError, OSError) as e:   # no answer at all: phone offline / DNS
             raise NoNet(e)
-    m = NEXT_RE.search(raw.decode("utf-8", "replace"))
+    html = raw.decode("utf-8", "replace")
+    t = re.search(r"<title[^>]*>(.*?)</title>", html, re.S)
+    info = "HTTP %s, %d bytes, title=%r" % (status, len(raw), (t.group(1).strip()[:60] if t else ""))
+    if final_url.rstrip("/") != url.rstrip("/"):
+        info += ", went to " + final_url[:90]
+    m = NEXT_RE.search(html)
     if not m:
-        raise Blocked("no data")
-    r = json.loads(m.group(1))["props"]["pageProps"]["response"]
+        raise OddPage("no page data (" + info + ")")
+    nd = json.loads(m.group(1))
+    pp = (nd.get("props") or {}).get("pageProps") or {}
+    if "response" not in pp:
+        raise OddPage("no 'response' (page=%s, pageProps keys=%s, %s)" % (nd.get("page"), ",".join(list(pp)[:10]) or "none", info))
+    r = pp["response"]
     r = r[0] if isinstance(r, list) else r
     name = r.get("name") or slug
     out = {}
@@ -208,8 +223,9 @@ def main():
     except Exception:
         state = {}
     first = not state
+    bad_rounds = 0
     while True:
-        live, offline = {}, False
+        live, offline, odd = {}, False, 0
         try:
             for s in SLUGS:
                 try:
@@ -222,6 +238,12 @@ def main():
                     print("no internet:", e)
                     offline = True
                     break
+                except OddPage as e:
+                    odd += 1
+                    if odd == 1:
+                        print("odd page:", s[12:45], e)   # details once per round
+                    else:
+                        print("skip", s[12:45], "(same)")
                 except Exception as e:
                     print("skip", s, e)
                 time.sleep(GAP_SEC)
@@ -234,9 +256,17 @@ def main():
             time.sleep(120)
             continue
         if not live:
-            print("nothing read this round, stopping")
-            ntfy("⚠️ الجوال ما قدر يقرأ ولا صفحة من بوتيكات، فوقفت المراقبة. أرسل صورة شاشة Termux.")
-            sys.exit(1)
+            # The site answered but no page had product data: wait (15, 30, then 60 minutes) and try again.
+            bad_rounds += 1
+            wait = min(60, 15 * 2 ** (bad_rounds - 1))
+            print(time.strftime("%H:%M"), "nothing read this round, trying again in %d minutes" % wait)
+            if bad_rounds == 1:
+                ntfy("⚠️ صفحات بوتيكات طلعت بشكل غير معتاد، فما قدرت أقرأ المخزون.\nما وقفت: بأجرب مرة ثانية بعد %d دقيقة وأخفف المحاولات، وأقول لك لما يرجع يشتغل." % wait)
+            time.sleep(wait * 60)
+            continue
+        if bad_rounds:
+            ntfy("✅ رجع الفحص يقرأ صفحات بوتيكات عادي.")
+            bad_rounds = 0
         if first:
             out = sum(1 for i in live.values() if i["qty"] == 0)
             ntfy("👋 بدأت المراقبة من الجوال.\nأراقب %d حجم/لون، منها %d غير متوفر الآن.\nالفحص كل %d دقائق من 9 الصبح لين 4 العصر، وكل %d دقيقة باقي الوقت." % (len(live), out, DAY_MIN, NIGHT_MIN))
