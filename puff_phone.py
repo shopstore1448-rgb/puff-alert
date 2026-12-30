@@ -8,7 +8,13 @@ DAY_MIN = 8         # minutes between rounds, 9 AM to 4 PM Riyadh time
 NIGHT_MIN = 18      # minutes between rounds, the rest of the day
 GAP_SEC = 4         # seconds between pages
 LOW = 10            # alert when a size drops to this many or fewer
+# Alert when a size drops to this many or fewer, by words in the product link. Others use LOW.
+LOW_BY = {"chameleon": 100}
 SLUGS = [
+    "chameleon-sippii-bottle-baby-pink-conf-617366",
+    "chameleon-sippii-bottle-berry-jam-conf-617367",
+    "chameleon-sippii-bottle-burgundy-conf-617368",
+    "chameleon-sippii-bottle-taupe-conf-617371",
     "puff-sippii-chocolate-brown-350-ml-chrome-i-00000194241-1",
     "puff-sippii-rose-gold-350-ml-chrome-i-00000194243-1",
     "puff-sippii-pink-350-ml-chrome-i-00000194240-1",
@@ -230,8 +236,10 @@ def main():
             for s in SLUGS:
                 try:
                     got = product(s)
+                    for it in got.values():
+                        it["limit"] = next((n for w, n in LOW_BY.items() if w in s), LOW)
                     live.update(got)
-                    print("ok", len(got), "sizes:", s[12:45])
+                    print("ok", len(got), "sizes:", s.replace("puff-sippii-", "")[:34])
                 except Blocked:
                     raise
                 except NoNet as e:
@@ -278,7 +286,7 @@ def main():
                     continue
                 if old == 0 and it["qty"] > 0:
                     ntfy("🟢 رجع متوفر!\n" + line(it), "🟢 رجع متوفر: %d حبة" % it["qty"], u, 5)
-                elif old > LOW and 0 < it["qty"] <= LOW:
+                elif old > it["limit"] and 0 < it["qty"] <= it["limit"]:
                     ntfy("🟠 قربت تخلص!\n" + line(it), "🟠 باقي %d حبة" % it["qty"], u, 4)
         state.update({u: it["qty"] for u, it in live.items()})
         json.dump(state, open(STATE, "w"))
