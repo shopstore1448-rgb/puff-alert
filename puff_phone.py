@@ -15,6 +15,9 @@ SLUGS = [
     "chameleon-sippii-bottle-berry-jam-conf-617367",
     "chameleon-sippii-bottle-burgundy-conf-617368",
     "chameleon-sippii-bottle-taupe-conf-617371",
+    "puff-sippii-chameleon-mykonos-blue-350ml-i-00000230469-1",
+    "puff-sippii-chameleon-mykonos-blue-450ml-i-00000230470-1",
+    "puff-sippii-chameleon-mykonos-blue-550ml-i-00000230471-1",
     "puff-sippii-chocolate-brown-350-ml-chrome-i-00000194241-1",
     "puff-sippii-rose-gold-350-ml-chrome-i-00000194243-1",
     "puff-sippii-pink-350-ml-chrome-i-00000194240-1",
@@ -207,6 +210,14 @@ def product(slug, depth=0):
         res = product(parent, 1)
         PARENT[slug] = parent
         return res
+    if not out:   # a single-size page with no colour page: read its own stock if it shows one
+        for k in ("available_qty", "qty_available", "qty", "stock_qty", "quantity"):
+            if r.get(k) not in (None, ""):
+                m2 = re.search(r"(\d{3,4})\s*-?\s*ml", slug)
+                out[url] = {"name": name, "ml": int(m2.group(1)) if m2 else mlv(r.get("size") or 0),
+                            "qty": int(float(r.get(k) or 0)),
+                            "price": int(float(r.get("final_price_with_tax") or r.get("price") or 0)), "url": url}
+                break
     if not out:
         raise ValueError("no sizes on page (parent=%s, keys: %s)" % (parent, ",".join(k for k in r if re.search("opt|qty|child|config|size", k, re.I)) or len(r)))
     return out
@@ -233,9 +244,13 @@ def main():
     while True:
         live, offline, odd = {}, False, 0
         try:
+            done = set()
             for s in SLUGS:
+                if PARENT.get(s) in done:   # its colour page was already read this round
+                    continue
                 try:
                     got = product(s)
+                    done.add(PARENT.get(s, s))
                     for it in got.values():
                         it["limit"] = next((n for w, n in LOW_BY.items() if w in s), LOW)
                     live.update(got)
