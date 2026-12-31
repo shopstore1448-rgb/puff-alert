@@ -305,7 +305,9 @@ def main():
                     ntfy("🟠 قربت تخلص!\n" + line(it), "🟠 باقي %d حبة" % it["qty"], u, 4)
         low = sorted((it for it in live.values() if it["limit"] == LOW_BY["chameleon"] and 0 < it["qty"] <= it["limit"]),
                      key=lambda i: i["qty"])
-        if low:   # every round: the Chameleon sizes at 100 or fewer, with what is left
+        moved = any(state.get(u) != it["qty"] and (it["qty"] <= it["limit"] or (state.get(u) or 0) <= it["limit"])
+                    for u, it in live.items() if it["limit"] == LOW_BY["chameleon"])
+        if low and moved:   # only when a Chameleon size at 100 or fewer changed: send all of them with what is left
             ntfy("\n".join("%s %s مل: باقي %d حبة" % (i["name"], i["ml"], i["qty"]) for i in low), "🦎 كامليون تحت 100: %d حجم" % len(low), None, 3)
         state.update({u: it["qty"] for u, it in live.items()})
         json.dump(state, open(STATE, "w"))
